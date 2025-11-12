@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Events & Notifications</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: black;
+      color: white;
+      overflow: hidden;
+    }
+
+    .container {
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: black;
+      position: relative;
+    }
+
+    /* Spline Background */
+    .spline-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    .spline-bg iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* Dark overlay */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      z-index: 1;
+    }
+
+    /* Content */
+    .content {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .welcome-section {
+      text-align: center;
+    }
+
+    .welcome-section h1 {
+      font-size: 60px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      animation: pulse-text 2s ease-in-out infinite;
+    }
+
+    .welcome-section p {
+      font-size: 18px;
+      color: #d1d5db;
+      margin-bottom: 50px;
+    }
+
+    @keyframes pulse-text {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.7;
+      }
+    }
+
+    /* Bell Button Styles */
+    .bell-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(to bottom right, #3b82f6, #a855f7);
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.6), 0 0 60px rgba(168, 85, 247, 0.4);
+      animation: pulse-glow 2s ease-in-out infinite;
+      position: relative;
+    }
+
+    .bell-btn svg {
+      width: 32px;
+      height: 32px;
+      color: white;
+      stroke: white;
+      stroke-width: 2;
+    }
+
+    .bell-btn.center {
+      margin: 0 auto;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% {
+        box-shadow: 0 0 30px rgba(59, 130, 246, 0.6), 0 0 60px rgba(168, 85, 247, 0.4);
+      }
+      50% {
+        box-shadow: 0 0 50px rgba(59, 130, 246, 0.8), 0 0 80px rgba(168, 85, 247, 0.6);
+      }
+    }
+
+    .bell-btn:hover {
+      transform: scale(1.05);
+    }
+
+    @keyframes bounce {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+
+    .bell-btn.floating svg {
+      animation: bounce 1s ease-in-out infinite;
+    }
+
+    /* Notification Badge */
+    .notification-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 24px;
+      height: 24px;
+      background: #ef4444;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: white;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.8);
+    }
+
+    /* Fixed Notification Bell */
+    .fixed-bell {
+      position: fixed;
+      top: 30px;
+      right: 30px;
+      z-index: 30;
+    }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    /* Modal Content */
+    .modal {
+      background: linear-gradient(to bottom right, #111827, #1f2937, #000000);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 800px;
+      box-shadow: 0 0 60px rgba(59, 130, 246, 0.3), inset 0 0 30px rgba(168, 85, 247, 0.1);
+      border: 1px solid #374151;
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp 0.3s ease-out;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(30px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    /* Modal Header */
+    .modal-header {
+      background: linear-gradient(to right, #2563eb, #a855f7);
+      padding: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .modal-header h2 {
+      font-size: 24px;
+      font-weight: bold;
+      color: white;
+      margin: 0;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: white;
+      cursor: pointer;
+      font-size: 24px;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .close-btn:hover {
+      color: #d1d5db;
+    }
+
+    /* Modal Content Area */
+    .modal-content {
+      padding: 32px;
+    }
+
+    /* Event Cards Grid */
+    .event-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    .event-card {
+      background: linear-gradient(to bottom right, #1f2937, #111827);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #374151;
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .event-card:hover {
+      border-color: #3b82f6;
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.5);
+    }
+
+    .event-card-image {
+      position: relative;
+      overflow: hidden;
+      height: 160px;
+    }
+
+    .event-card-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s ease;
+    }
+
+    .event-card:hover .event-card-image img {
+      transform: scale(1.1);
+    }
+
+    .event-card-image::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+    }
+
+    .event-card-info {
+      padding: 16px;
+    }
+
+    .event-card h3 {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 12px;
+      color: white;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .event-detail {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #d1d5db;
+    }
+
+    .event-detail svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .date-icon {
+      color: #60a5fa;
+    }
+
+    .time-icon {
+      color: #a78bfa;
+    }
+
+    .venue-icon {
+      color: #f472b6;
+    }
+
+    .view-details-btn {
+      width: 100%;
+      padding: 8px 16px;
+      background: linear-gradient(to right, #3b82f6, #a855f7);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+      margin-top: 12px;
+    }
+
+    .view-details-btn:hover {
+      background: linear-gradient(to right, #2563eb, #9333ea);
+    }
+
+    /* Event Details Modal */
+    .event-details-modal {
+      max-width: 900px;
+    }
+
+    .event-details-content {
+      display: flex;
+      gap: 24px;
+    }
+
+    .event-poster {
+      flex-shrink: 0;
+      width: 192px;
+    }
+
+    .event-poster img {
+      width: 100%;
+      height: 256px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid #3b82f6;
+      box-shadow: 0 0 25px rgba(59, 130, 246, 0.4);
+    }
+
+    .event-info {
+      flex: 1;
+    }
+
+    .event-info h3 {
+      font-size: 28px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      color: white;
+    }
+
+    .event-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+
+    .event-meta svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .event-description {
+      color: #d1d5db;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .register-btn {
+      width: 100%;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 18px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .register-btn.not-registered {
+      background: linear-gradient(to right, #3b82f6, #a855f7);
+      color: white;
+      box-shadow: 0 0 25px rgba(59, 130, 246, 0.5), 0 0 50px rgba(168, 85, 247, 0.3);
+    }
+
+    .register-btn.not-registered:hover {
+      background: linear-gradient(to right, #1d4ed8, #7e22ce);
+    }
+
+    .register-btn.registered {
+      background: #22c55e;
+      color: white;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.6);
+    }
+
+    .register-btn.registered:hover {
+      background: #16a34a;
+    }
+
+    /* Carousel Navigation */
+    .carousel-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid #374151;
+    }
+
+    .nav-btn {
+      padding: 8px;
+      border-radius: 8px;
+      background: #374151;
+      border: none;
+      color: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-btn:hover {
+      background: #4b5563;
+    }
+
+    .nav-btn svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .carousel-dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #4b5563;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .dot.active {
+      background: #3b82f6;
+      width: 32px;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.8);
+    }
+
+    .event-counter {
+      text-align: center;
+      margin-top: 24px;
+      color: #9ca3af;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .welcome-section h1 {
+        font-size: 40px;
+      }
+
+      .event-details-content {
+        flex-direction: column;
+      }
+
+      .event-poster {
+        width: 100%;
+      }
+
+      .event-poster img {
+        height: auto;
+      }
+
+      .event-cards-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Spline Background -->
+    <div class="spline-bg">
+      <iframe src="https://my.spline.design/motiontrails-5Q21MY2H1ULC29ymWlOu2KUS/index.html"></iframe>
+    </div>
+
+    <!-- Dark Overlay -->
+    <div class="overlay"></div>
+
+    <!-- Fixed Notification Bell -->
+    <button class="bell-btn floating fixed-bell" id="notificationBell">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <div class="notification-badge" id="notificationBadge" style="display: none;">
+        <span id="notificationCount">3</span>
+      </div>
+    </button>
+
+    <!-- Content -->
+    <div class="content">
+      <div class="welcome-section">
+        <h1>Welcome to Events</h1>
+        <p>Click the notification bell to explore upcoming events</p>
+        <!-- removed center bell button -->
+      </div>
+    </div>
+
+    <!-- Modal Overlay -->
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal" id="eventModal" onclick="event.stopPropagation()">
+        <!-- Modal Header -->
+        <div class="modal-header">
+          <h2>Upcoming Events</h2>
+          <button class="close-btn" id="closeModal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+              <line x1="6" y1="18" x2="18" y2="6"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Modal Content -->
+        <div class="modal-content">
+          <!-- Event Cards Grid (for info panel) -->
+          <div class="event-cards-grid" id="eventCardsGrid" style="display: none;"></div>
+
+          <!-- Event Details (for main modal) -->
+          <div id="eventDetailsContainer" class="event-details-content"></div>
+
+          <!-- Carousel Navigation -->
+          <div class="carousel-nav">
+            <button class="nav-btn" id="prevBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+
+            <div class="carousel-dots" id="carouselDots"></div>
+
+            <button class="nav-btn" id="nextBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Event Counter -->
+          <div class="event-counter" id="eventCounter"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Event Data
+    const events = [
+      {
+        id: 1,
+        title: "Web Development Summit 2025",
+        date: "January 15, 2025",
+        time: "10:00 AM - 5:00 PM",
+        venue: "San Francisco Convention Center",
+        description: "Join industry leaders discussing the future of web development.",
+        registered: false,
+      },
+      {
+        id: 2,
+        title: "AI Innovation Workshop",
+        date: "January 22, 2025",
+        time: "2:00 PM - 4:00 PM",
+        venue: "Tech Hub Downtown",
+        description: "Hands-on workshop on building AI-powered applications.",
+       registered: false,
+        
+      },
+      {
+        id: 3,
+        title: "Design Masterclass",
+        date: "January 29, 2025",
+        time: "6:00 PM - 8:00 PM",
+        venue: "Creative Space NYC",
+        description: "Learn from renowned designers about UI/UX best practices.",
+         registered: false,
+      },
+    ];
+
+    // State
+    let eventsList = [...events];
+    let currentEventIndex = 0;
+    let isModalOpen = false;
+    let isInfoPanelOpen = false;
+    let notificationCount = 3;
+
+    // DOM Elements
+    const notificationBell = document.getElementById("notificationBell");
+    const modalOverlay = document.getElementById("modalOverlay");
+    const closeModal = document.getElementById("closeModal");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const notificationBadge = document.getElementById("notificationBadge");
+    const notificationCountSpan = document.getElementById("notificationCount");
+    const eventDetailsContainer = document.getElementById("eventDetailsContainer");
+    const eventCardsGrid = document.getElementById("eventCardsGrid");
+    const carouselDots = document.getElementById("carouselDots");
+    const eventCounter = document.getElementById("eventCounter");
+
+    // Initialize
+    function init() {
+      updateNotificationBadge();
+      renderCarouselDots();
+      renderEventDetails();
+    }
+
+    // Event Listeners
+    notificationBell.addEventListener("click", openMainModal);
+    closeModal.addEventListener("click", closeAllModals);
+    modalOverlay.addEventListener("click", closeAllModals);
+    prevBtn.addEventListener("click", handlePrevEvent);
+    nextBtn.addEventListener("click", handleNextEvent);
+
+    function openMainModal() {
+      isModalOpen = true;
+      isInfoPanelOpen = false;
+      modalOverlay.classList.add("active");
+      eventCardsGrid.style.display = "none";
+      eventDetailsContainer.style.display = "flex";
+      renderEventDetails();
+      updateNotificationBadge();
+      notificationCount = 0;
+      updateNotificationBadge();
+    }
+
+    // Close All Modals
+    function closeAllModals() {
+      isModalOpen = false;
+      isInfoPanelOpen = false;
+      modalOverlay.classList.remove("active");
+    }
+
+    // Render Event Cards Grid
+    function renderEventCards() {
+      eventCardsGrid.innerHTML = eventsList
+        .map(
+          (event, index) => `
+        <div class="event-card">
+          <div class="event-card-image">
+            
+          </div>
+          <div class="event-card-info">
+            <h3>${event.title}</h3>
+            <div class="event-detail">
+              <svg class="date-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z" />
+              </svg>
+              <span>${event.date}</span>
+            </div>
+            <div class="event-detail">
+              <svg class="time-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+              </svg>
+              <span>${event.time}</span>
+            </div>
+            <div class="event-detail">
+              <svg class="venue-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+              </svg>
+              <span>${event.venue}</span>
+            </div>
+            <button class="view-details-btn" onclick="viewEventDetails(${index})">View Details</button>
+          </div>
+        </div>
+      `,
+        )
+        .join("");
+    }
+
+    // View Event Details
+    function viewEventDetails(index) {
+      currentEventIndex = index;
+      isInfoPanelOpen = false;
+      isModalOpen = true;
+      eventCardsGrid.style.display = "none";
+      eventDetailsContainer.style.display = "flex";
+      renderEventDetails();
+    }
+
+    // Render Event Details
+    function renderEventDetails() {
+      const event = eventsList[currentEventIndex];
+      eventDetailsContainer.innerHTML = `
+        <div class="event-poster">
+          
+        </div>
+        <div class="event-info">
+          <h3>${event.title}</h3>
+          <div class="event-meta">
+            <svg class="date-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z" />
+            </svg>
+            <span>${event.date}</span>
+          </div>
+          <div class="event-meta">
+            <svg class="time-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+            </svg>
+            <span>${event.time}</span>
+          </div>
+          <div class="event-meta">
+            <svg class="venue-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+            </svg>
+            <span>${event.venue}</span>
+          </div>
+          <p class="event-description">${event.description}</p>
+          <button class="register-btn ${event.registered ? "registered" : "not-registered"}" onclick="handleRegister()">
+            ${event.registered ? "✓ Registered" : "Register Now"}
+          </button>
+        </div>
+      `;
+      updateEventCounter();
+    }
+
+    // Handle Register
+    function handleRegister() {
+      eventsList[currentEventIndex].registered = !eventsList[currentEventIndex].registered;
+      renderEventDetails();
+    }
+
+    // Handle Previous Event
+    function handlePrevEvent() {
+      currentEventIndex = currentEventIndex === 0 ? eventsList.length - 1 : currentEventIndex - 1;
+      renderEventDetails();
+    }
+
+    // Handle Next Event
+    function handleNextEvent() {
+      currentEventIndex = currentEventIndex === eventsList.length - 1 ? 0 : currentEventIndex + 1;
+      renderEventDetails();
+    }
+
+    // Render Carousel Dots
+    function renderCarouselDots() {
+      carouselDots.innerHTML = eventsList
+        .map(
+          (_, index) => `
+        <button class="dot ${index === currentEventIndex ? "active" : ""}" onclick="setEventIndex(${index})"></button>
+      `,
+        )
+        .join("");
+    }
+
+    // Set Event Index
+    function setEventIndex(index) {
+      currentEventIndex = index;
+      renderEventDetails();
+    }
+
+    // Update Event Counter
+    function updateEventCounter() {
+      eventCounter.textContent = `Event ${currentEventIndex + 1} of ${eventsList.length}`;
+      renderCarouselDots();
+    }
+
+    // Update Notification Badge
+    function updateNotificationBadge() {
+      if (notificationCount > 0) {
+        notificationBadge.style.display = "flex";
+        notificationCountSpan.textContent = notificationCount;
+      } else {
+        notificationBadge.style.display = "none";
+      }
+    }
+
+    // Initialize on load
+    init();
+  </script>
+</body>
+</html>
